@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>S&OP Planning Tool</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #f5f4f0;
+    --surface: #ffffff;
+    --border: rgba(0,0,0,0.1);
+    --border-strong: rgba(0,0,0,0.2);
+    --text: #1a1a18;
+    --text-2: #5a5a56;
+    --text-3: #9a9a94;
+    --red-bg: #FCEBEB; --red: #791F1F; --red-border: #A32D2D;
+    --amber-bg: #FAEEDA; --amber: #633806; --amber-border: #BA7517;
+    --green-bg: #EAF3DE; --green: #27500A; --green-border: #639922;
+    --blue-bg: #E6F1FB; --blue: #0C447C; --blue-border: #185FA5;
+    --purple-bg: #EEEDFE; --purple: #3C3489;
+    --gray-bg: #F1EFE8; --gray: #444441;
+    --font: 'DM Sans', system-ui, sans-serif;
+    --mono: 'DM Mono', monospace;
+    --radius: 8px;
+    --radius-lg: 12px;
+  }
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 13px; line-height: 1.5; min-height: 100vh; }
+
+  /* HEADER */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 32px; display: flex; align-items: center; gap: 24px; height: 56px; position: sticky; top: 0; z-index: 100; }
+  .logo { font-size: 14px; font-weight: 600; letter-spacing: -0.02em; color: var(--text); }
+  .logo span { color: var(--text-3); font-weight: 400; }
+  .horizon-badge { font-size: 11px; font-weight: 500; background: var(--gray-bg); color: var(--gray); padding: 3px 10px; border-radius: 20px; }
+  .header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+  .sc-tag { font-size: 12px; font-weight: 500; padding: 4px 14px; border-radius: 20px; transition: all .3s; }
+  .last-updated { font-size: 11px; color: var(--text-3); font-family: var(--mono); }
+
+  /* LAYOUT */
+  .layout { display: grid; grid-template-columns: 260px 1fr; min-height: calc(100vh - 56px); }
+  aside { background: var(--surface); border-right: 1px solid var(--border); padding: 20px 16px; position: sticky; top: 56px; height: calc(100vh - 56px); overflow-y: auto; }
+  main { padding: 24px 28px; }
+
+  /* SIDEBAR */
+  .aside-section { margin-bottom: 24px; }
+  .aside-title { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; margin-bottom: 12px; }
+  .sl-block { margin-bottom: 12px; }
+  .sl-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 5px; }
+  .sl-label { font-size: 12px; color: var(--text-2); }
+  .sl-val { font-size: 12px; font-weight: 600; color: var(--text); font-family: var(--mono); }
+  input[type=range] { width: 100%; height: 3px; -webkit-appearance: none; appearance: none; background: var(--border-strong); border-radius: 2px; outline: none; }
+  input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: var(--text); cursor: pointer; }
+  .preset-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+  .preset-btn { font-size: 11px; padding: 5px 8px; border-radius: var(--radius); border: 1px solid var(--border); background: var(--bg); color: var(--text-2); cursor: pointer; text-align: center; transition: all .15s; font-family: var(--font); }
+  .preset-btn:hover { background: var(--surface); border-color: var(--border-strong); color: var(--text); }
+  .divider { height: 1px; background: var(--border); margin: 4px 0 20px; }
+  .help-block { background: var(--bg); border-radius: var(--radius); padding: 10px 12px; font-size: 11px; color: var(--text-2); line-height: 1.7; }
+  .help-block strong { color: var(--text); font-weight: 500; }
+
+  /* TABS */
+  .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); margin-bottom: 20px; }
+  .tab { padding: 8px 18px; font-size: 13px; font-weight: 400; cursor: pointer; border: none; background: none; color: var(--text-2); border-bottom: 2px solid transparent; margin-bottom: -1px; transition: all .15s; font-family: var(--font); }
+  .tab:hover { color: var(--text); }
+  .tab.on { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+
+  /* SUMMARY CARDS */
+  .sum3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 20px; }
+  .sum-card { border-radius: var(--radius-lg); padding: 14px 16px; }
+  .sum-card .label { font-size: 11px; font-weight: 500; margin-bottom: 6px; }
+  .sum-card .val { font-size: 28px; font-weight: 600; line-height: 1; margin-bottom: 4px; font-family: var(--mono); }
+  .sum-card .sub { font-size: 11px; opacity: .8; }
+
+  /* ISSUES */
+  .issue { padding: 10px 12px; border-radius: var(--radius); margin-bottom: 6px; border-left: 3px solid; font-size: 12px; line-height: 1.5; }
+  .issue.ir { background: var(--red-bg); border-color: var(--red-border); color: var(--red); }
+  .issue.ia { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber); }
+  .issue.ib { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue); }
+  .issue .iact { font-size: 11px; margin-top: 4px; font-style: italic; opacity: .8; }
+
+  /* CHART */
+  .chart-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 16px; margin-bottom: 16px; }
+  .chart-title { font-size: 11px; font-weight: 500; color: var(--text-2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: .05em; }
+
+  /* GANTT */
+  .gantt-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .gantt-legend { display: flex; gap: 14px; flex-wrap: wrap; margin-bottom: 10px; font-size: 11px; color: var(--text-2); }
+  .legend-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 4px; }
+  .gt { border-collapse: collapse; min-width: 720px; width: 100%; }
+  .gt th { font-size: 10px; font-weight: 500; color: var(--text-3); padding: 3px 1px; text-align: center; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .gt td.rl { font-size: 12px; font-weight: 500; padding: 3px 12px 3px 0; white-space: nowrap; min-width: 160px; vertical-align: middle; color: var(--text); }
+  .gt td.rl.sub { font-weight: 400; font-size: 11px; color: var(--text-2); }
+  .gt td.cl { padding: 1px; min-width: 38px; }
+  .gb { border-radius: 3px; height: 18px; display: flex; align-items: center; justify-content: center; font-size: 9px; font-weight: 600; letter-spacing: .02em; }
+  .gok   { background: #C0DD97; color: #1e4a08; }
+  .gwarn { background: #FAC775; color: #4a2e06; }
+  .gcrit { background: #F7C1C1; color: #5a1010; }
+  .gcon  { background: #CECBF6; color: #2e2880; }
+  .gwin  { background: #9FE1CB; color: #054535; }
+  .ge    { background: transparent; }
+  .zone-label { font-size: 9px; color: var(--text-3); text-align: center; padding: 2px; }
+
+  /* TAKTISK TAB */
+  .family-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 16px; }
+  .fam-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; }
+  .fam-top { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; gap: 8px; }
+  .fam-name { font-size: 14px; font-weight: 600; }
+  .fam-verdict { font-size: 11px; font-weight: 500; padding: 3px 10px; border-radius: 20px; white-space: nowrap; }
+  .meters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 8px; }
+  .meter { background: var(--bg); border-radius: var(--radius); padding: 9px 10px; }
+  .meter-lbl { font-size: 10px; color: var(--text-3); margin-bottom: 2px; text-transform: uppercase; letter-spacing: .04em; }
+  .meter-q { font-size: 11px; color: var(--text-2); margin-bottom: 6px; line-height: 1.3; }
+  .meter-ans { font-size: 14px; font-weight: 600; margin-bottom: 5px; }
+  .mbar { height: 4px; border-radius: 2px; background: var(--border); overflow: hidden; }
+  .mfill { height: 100%; border-radius: 2px; transition: width .4s; }
+  .fam-filter { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
+  .fam-btn { padding: 4px 12px; border-radius: 20px; font-size: 12px; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text-2); font-family: var(--font); transition: all .15s; }
+  .fam-btn:hover { border-color: var(--border-strong); color: var(--text); }
+  .fam-btn.on { background: var(--text); color: #fff; border-color: var(--text); }
+
+  /* LEVERANDØR TABLE */
+  table.dt { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.dt th { text-align: left; padding: 6px 10px; font-size: 11px; font-weight: 500; color: var(--text-2); border-bottom: 1px solid var(--border); white-space: nowrap; }
+  table.dt td { padding: 7px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  table.dt tr:last-child td { border-bottom: none; }
+  table.dt tr:hover td { background: var(--bg); }
+  .num { text-align: right; font-family: var(--mono); }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .b-red { background: var(--red-bg); color: var(--red); }
+  .b-amber { background: var(--amber-bg); color: var(--amber); }
+  .b-green { background: var(--green-bg); color: var(--green); }
+  .b-blue { background: var(--blue-bg); color: var(--blue); }
+  .b-gray { background: var(--gray-bg); color: var(--gray); }
+  .b-purple { background: var(--purple-bg); color: var(--purple); }
+
+  .section-head { font-size: 10px; font-weight: 600; color: var(--text-3); text-transform: uppercase; letter-spacing: .08em; margin: 20px 0 10px; }
+
+  /* MODE TOGGLE */
+  .mode-toggle { display: flex; background: var(--bg); border-radius: 20px; padding: 2px; gap: 2px; }
+  .mode-btn { padding: 4px 14px; border-radius: 18px; font-size: 12px; cursor: pointer; border: none; background: transparent; color: var(--text-2); font-family: var(--font); transition: all .2s; }
+  .mode-btn.on { background: var(--surface); color: var(--text); font-weight: 500; box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: 1fr; }
+    aside { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); }
+    .family-grid { grid-template-columns: 1fr; }
+    .sum3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">S&amp;OP <span>Planning Tool</span></div>
+  <div class="mode-toggle">
+    <button class="mode-btn on" onclick="setMode('taktisk')">Taktisk · 4–13 uger</button>
+    <button class="mode-btn" onclick="setMode('strategisk')">Strategisk · 3–18 mdr.</button>
+  </div>
+  <div class="header-right">
+    <div class="sc-tag" id="sc-tag" style="background:#EAF3DE;color:#27500A">Normal drift</div>
+    <div class="last-updated" id="last-updated"></div>
+  </div>
+</header>
+
+<div class="layout">
+  <aside>
+    <!-- TAKTISK CONTROLS -->
+    <div id="ctrl-taktisk">
+      <div class="aside-section">
+        <div class="aside-title">Hvad forventer vi sker?</div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Ordreindgang</span><span class="sl-val" id="vt-dem">Normal</span></div>
+          <input type="range" min="70" max="140" value="100" step="5" id="st-dem" oninput="goTaktisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Leverandørtid</span><span class="sl-val" id="vt-lt">Normal</span></div>
+          <input type="range" min="100" max="180" value="100" step="5" id="st-lt" oninput="goTaktisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Produktionskapacitet</span><span class="sl-val" id="vt-cap">Fuld</span></div>
+          <input type="range" min="70" max="100" value="100" step="5" id="st-cap" oninput="goTaktisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Leveringspålidelighed</span><span class="sl-val" id="vt-otif">Normal</span></div>
+          <input type="range" min="65" max="100" value="100" step="5" id="st-otif" oninput="goTaktisk()">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="aside-section">
+        <div class="aside-title">Hurtigt vælg</div>
+        <div class="preset-grid" id="t-presets"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="aside-section">
+        <div class="aside-title">Filtrer familie</div>
+        <div style="display:flex;flex-direction:column;gap:5px" id="t-fam-btns"></div>
+      </div>
+    </div>
+
+    <!-- STRATEGISK CONTROLS -->
+    <div id="ctrl-strategisk" style="display:none">
+      <div class="aside-section">
+        <div class="aside-title">3–18 måneders horisont</div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Efterspørgselsvækst</span><span class="sl-val" id="vs-gr">+10% p.a.</span></div>
+          <input type="range" min="-20" max="40" value="10" step="5" id="ss-gr" oninput="goStrategisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Råvareprisstigning</span><span class="sl-val" id="vs-rp">+5% p.a.</span></div>
+          <input type="range" min="0" max="40" value="5" step="5" id="ss-rp" oninput="goStrategisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Leverandørstabilitet</span><span class="sl-val" id="vs-ss">85%</span></div>
+          <input type="range" min="60" max="100" value="85" step="5" id="ss-ss" oninput="goStrategisk()">
+        </div>
+        <div class="sl-block">
+          <div class="sl-header"><span class="sl-label">Kapacitetsudvidelse</span><span class="sl-val" id="vs-ce">Ingen</span></div>
+          <input type="range" min="0" max="40" value="0" step="5" id="ss-ce" oninput="goStrategisk()">
+        </div>
+      </div>
+      <div class="divider"></div>
+      <div class="aside-section">
+        <div class="aside-title">Hurtigt vælg</div>
+        <div class="preset-grid" id="s-presets"></div>
+      </div>
+      <div class="divider"></div>
+      <div class="aside-section">
+        <div class="help-block">
+          <strong>Efterspørgselsvækst</strong> – øger kapacitetspresset over tid<br>
+          <strong>Råvareprisstigning</strong> – påvirker kontraktvilkår<br>
+          <strong>Leverandørstabilitet</strong> – nedjusterer OTIF<br>
+          <strong>Kapacitetsudvidelse</strong> – effekt af investering nu
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- TAKTISK VIEW -->
+    <div id="view-taktisk">
+      <div class="tabs">
+        <button class="tab on" onclick="setTTab('overblik')">Overblik</button>
+        <button class="tab" onclick="setTTab('leverandorer')">Leverandører</button>
+      </div>
+
+      <div id="tt-overblik">
+        <div class="sum3" id="t-sum"></div>
+        <div id="t-issues"></div>
+        <div class="fam-filter" id="t-fam-filter"></div>
+        <div class="family-grid" id="t-cards"></div>
+      </div>
+
+      <div id="tt-leverandorer" style="display:none">
+        <div class="chart-card">
+          <div class="chart-title">OTIF per leverandør – scenariejusteret</div>
+          <canvas id="ch-otif" height="160"></canvas>
+        </div>
+        <table class="dt">
+          <thead><tr>
+            <th>Leverandør</th><th>Familie</th>
+            <th class="num">Basis OTIF</th><th class="num">Scenarie OTIF</th>
+            <th class="num">Forsinkelse</th><th>Vurdering</th>
+          </tr></thead>
+          <tbody id="lev-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- STRATEGISK VIEW -->
+    <div id="view-strategisk" style="display:none">
+      <div class="tabs">
+        <button class="tab on" onclick="setSTab('overblik')">Overblik</button>
+        <button class="tab" onclick="setSTab('kapacitet')">Kapacitetsbeslutninger</button>
+        <button class="tab" onclick="setSTab('kontrakter')">Leverandørkontrakter</button>
+      </div>
+
+      <div id="st-overblik">
+        <div class="sum3" id="s-sum"></div>
+        <div id="s-issues"></div>
+        <div class="chart-card">
+          <div class="chart-title">Kapacitetsudnyttelse per familie – måned 3 til 18</div>
+          <canvas id="ch-scap" height="155"></canvas>
+        </div>
+        <div class="chart-card">
+          <div class="gantt-legend">
+            <span><span class="legend-dot" style="background:#C0DD97"></span>OK</span>
+            <span><span class="legend-dot" style="background:#FAC775"></span>Under pres</span>
+            <span><span class="legend-dot" style="background:#F7C1C1"></span>Kapacitetsgab</span>
+            <span><span class="legend-dot" style="background:#CECBF6"></span>Kontraktudløb</span>
+            <span><span class="legend-dot" style="background:#9FE1CB"></span>Seneste beslutning</span>
+          </div>
+          <div class="gantt-scroll"><table class="gt" id="gantt"></table></div>
+        </div>
+      </div>
+
+      <div id="st-kapacitet" style="display:none">
+        <div id="kap-issues"></div>
+        <div class="chart-card">
+          <div class="chart-title">Hvornår løber kapaciteten fuld?</div>
+          <canvas id="ch-kap" height="160"></canvas>
+        </div>
+        <table class="dt">
+          <thead><tr>
+            <th>Familie</th><th>Kapacitet i dag</th><th>Løber fuld</th>
+            <th>Seneste beslutning</th><th>Investering (est.)</th><th>Status</th>
+          </tr></thead>
+          <tbody id="kap-tbody"></tbody>
+        </table>
+      </div>
+
+      <div id="st-kontrakter" style="display:none">
+        <div id="kon-issues"></div>
+        <table class="dt">
+          <thead><tr>
+            <th>Leverandør</th><th>Familie</th><th>Udløber</th>
+            <th>Genforhandl senest</th><th>OTIF (scenarie)</th><th>Anbefaling</th>
+          </tr></thead>
+          <tbody id="kon-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────────────────────────
+var T_FAM = [
+  { id:'ind',  n:'Industrikomponenter', basis_uger:18, kap:72, kritisk:'Stålprofil og aluminiumsplader' },
+  { id:'hyd',  n:'Hydrauliksystemer',   basis_uger:11, kap:84, kritisk:'Hydraulikslanger og pakninger' },
+  { id:'elek', n:'Elektronikmoduler',   basis_uger:14, kap:61, kritisk:'PCB-styreenheder og kobberledning' },
+  { id:'over', n:'Overfladebehandling', basis_uger:8,  kap:58, kritisk:'Maling og plastgranulat' },
+];
+
+var SUPPLIERS = [
+  { n:'StålTech A/S',   f:'Industrikomponenter', otif:91, fors:1.2, lt_f:3.2, lt_a:3 },
+  { n:'MetalSupply DK', f:'Industrikomponenter', otif:74, fors:4.8, lt_f:6.1, lt_a:4 },
+  { n:'FluidParts AS',  f:'Hydrauliksystemer',   otif:95, fors:0.8, lt_f:2.1, lt_a:2 },
+  { n:'BearingWorld',   f:'Hydrauliksystemer',   otif:82, fors:2.9, lt_f:4.4, lt_a:4 },
+  { n:'SealMaster DK',  f:'Hydrauliksystemer',   otif:97, fors:0.4, lt_f:1.9, lt_a:2 },
+  { n:'ElComp Nordic',  f:'Elektronikmoduler',   otif:88, fors:2.1, lt_f:5.4, lt_a:5 },
+  { n:'ChemCoat EU',    f:'Overfladebehandling', otif:60, fors:8.2, lt_f:9.5, lt_a:6, ud:4 },
+  { n:'PolyTrade GmbH', f:'Overfladebehandling', otif:67, fors:6.3, lt_f:8.8, lt_a:6, ud:13 },
+];
+
+var S_FAM = [
+  { n:'Industrikomponenter', kb:72, gs:0.8, il:9,  ic:'8–12 mio. kr.',  ib:88 },
+  { n:'Hydrauliksystemer',   kb:84, gs:1.1, il:12, ic:'15–20 mio. kr.', ib:93 },
+  { n:'Elektronikmoduler',   kb:61, gs:1.4, il:6,  ic:'5–8 mio. kr.',   ib:88 },
+  { n:'Overfladebehandling', kb:58, gs:0.6, il:8,  ic:'3–5 mio. kr.',   ib:86 },
+];
+
+var S_SUP = SUPPLIERS.filter(function(s){ return s.ud; });
+S_SUP = S_SUP.concat([
+  { n:'StålTech A/S', f:'Industrikomponenter', otif:91, ud:5 },
+  { n:'FluidParts AS', f:'Hydrauliksystemer', otif:95, ud:8 },
+  { n:'ElComp Nordic', f:'Elektronikmoduler', otif:88, ud:7 },
+  { n:'BearingWorld', f:'Hydrauliksystemer', otif:82, ud:16 },
+  { n:'MetalSupply DK', f:'Industrikomponenter', otif:74, ud:11 },
+]);
+
+var ML = [];
+for (var i = 0; i < 16; i++) ML.push('M' + (i + 3));
+var COLORS = ['#185FA5','#639922','#BA7517','#A32D2D'];
+
+// ─── STATE ───────────────────────────────────────────────────────────────────
+var mode = 'taktisk';
+var tTab = 'overblik', sTab = 'overblik';
+var tFam = 'all';
+var _fd = [], _sp = {};
+var chOtif = null, chScap = null, chKap = null;
+
+var T_PRESETS = [
+  { n:'Alt normalt',     dem:100, lt:100, cap:100, otif:100 },
+  { n:'Leveringstid op', dem:100, lt:140, cap:100, otif:85 },
+  { n:'Ordreboom +25%',  dem:125, lt:100, cap:100, otif:100 },
+  { n:'Perfekt storm',   dem:125, lt:150, cap:85,  otif:75 },
+  { n:'Krise',           dem:130, lt:175, cap:75,  otif:68 },
+];
+
+var S_PRESETS = [
+  { n:'Stabilt',        gr:5,  rp:3,  ss:90, ce:0 },
+  { n:'Stærk vækst',    gr:25, rp:8,  ss:85, ce:0 },
+  { n:'Prisinflation',  gr:10, rp:25, ss:80, ce:0 },
+  { n:'Med investering',gr:20, rp:10, ss:85, ce:25 },
+  { n:'Lavkonjunktur',  gr:-10,rp:0,  ss:75, ce:0 },
+];
+
+// ─── MODE ────────────────────────────────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.getElementById('view-taktisk').style.display    = m === 'taktisk'    ? 'block' : 'none';
+  document.getElementById('view-strategisk').style.display = m === 'strategisk' ? 'block' : 'none';
+  document.getElementById('ctrl-taktisk').style.display    = m === 'taktisk'    ? 'block' : 'none';
+  document.getElementById('ctrl-strategisk').style.display = m === 'strategisk' ? 'block' : 'none';
+  document.querySelectorAll('.mode-btn').forEach(function(b, i) {
+    b.classList.toggle('on', (i === 0) === (m === 'taktisk'));
+  });
+  if (m === 'taktisk') goTaktisk();
+  else goStrategisk();
+}
+
+// ─── TAKTISK ─────────────────────────────────────────────────────────────────
+function setTTab(t) {
+  tTab = t;
+  document.getElementById('tt-overblik').style.display     = t === 'overblik'    ? 'block' : 'none';
+  document.getElementById('tt-leverandorer').style.display = t === 'leverandorer'? 'block' : 'none';
+  document.querySelectorAll('#view-taktisk .tab').forEach(function(el, i) {
+    el.classList.toggle('on', ['overblik','leverandorer'][i] === t);
+  });
+  if (t === 'leverandorer') renderLeverandorer();
+}
+
+function rawToInfo(w) {
+  if (w < 4)  return { txt: Math.round(w*10)/10 + ' uger – kritisk', color:'#A32D2D', sev:'red',   pct: Math.min(100, w/13*100) };
+  if (w < 8)  return { txt: Math.round(w*10)/10 + ' uger – knapt',   color:'#BA7517', sev:'amber', pct: Math.min(100, w/13*100) };
+  return             { txt: Math.round(w*10)/10 + ' uger – godt',    color:'#27500A', sev:'green', pct: Math.min(100, w/13*100) };
+}
+function capToInfo(c) {
+  if (c > 100) return { txt:'Overbelastet',     color:'#A32D2D', sev:'red',   pct:Math.min(c,110) };
+  if (c > 90)  return { txt:'Høj belastning',   color:'#BA7517', sev:'amber', pct:c };
+  if (c > 75)  return { txt:'Normal drift',      color:'#27500A', sev:'green', pct:c };
+  return             { txt:'Lav – kapacitet fri',color:'#185FA5', sev:'blue',  pct:c };
+}
+function otifToInfo(o) {
+  if (o < 70)  return { txt:o + '% – kritisk', color:'#A32D2D', sev:'red' };
+  if (o < 82)  return { txt:o + '% – under mål',color:'#BA7517', sev:'amber' };
+  return             { txt:o + '% – OK',        color:'#27500A', sev:'green' };
+}
+function worst(sevs) {
+  if (sevs.indexOf('red')   >= 0) return 'red';
+  if (sevs.indexOf('amber') >= 0) return 'amber';
+  return 'green';
+}
+
+function goTaktisk() {
+  var dem  = parseInt(document.getElementById('st-dem').value);
+  var lt   = parseInt(document.getElementById('st-lt').value);
+  var cap  = parseInt(document.getElementById('st-cap').value);
+  var otif = parseInt(document.getElementById('st-otif').value);
+
+  document.getElementById('vt-dem').textContent  = dem === 100 ? 'Normal' : (dem > 100 ? '+' : '') + (dem-100) + '%';
+  document.getElementById('vt-lt').textContent   = lt  === 100 ? 'Normal' : '+' + (lt-100) + '% langsommere';
+  document.getElementById('vt-cap').textContent  = cap === 100 ? 'Fuld'   : cap + '% af fuld';
+  document.getElementById('vt-otif').textContent = otif=== 100 ? 'Normal' : otif + '% af normalt';
+
+  var stress = (dem-100)/40 + (lt-100)/80 + (100-cap)/30 + (100-otif)/35;
+  updateScTag(stress);
+  updateDate();
+
+  var demM = dem/100, ltM = lt/100, capM = cap/100, otifM = otif/100;
+  var visFam = tFam === 'all' ? T_FAM : T_FAM.filter(function(f){ return f.id === tFam; });
+
+  var ok=0, warn=0, crit=0, issues=[];
+
+  var cards = visFam.map(function(f) {
+    var rawW = Math.round(f.basis_uger / demM * 10) / 10;
+    var rawI = rawToInfo(rawW);
+    var capPct = Math.min(110, Math.round(f.kap * capM * demM));
+    var capI = capToInfo(capPct);
+    var wLev = SUPPLIERS.filter(function(s){ return s.f === f.n; }).reduce(function(w, l) {
+      var so = Math.round(l.otif * otifM);
+      return so < w.scOtif ? Object.assign({}, l, {scOtif:so, scLt:Math.round(l.lt_f*ltM*10)/10}) : w;
+    }, Object.assign({}, SUPPLIERS.filter(function(s){ return s.f===f.n; })[0]||{otif:90,lt_f:3,lt_a:3}, {
+      scOtif: Math.round((SUPPLIERS.filter(function(s){ return s.f===f.n; })[0]||{otif:90}).otif * otifM),
+      scLt: Math.round((SUPPLIERS.filter(function(s){ return s.f===f.n; })[0]||{lt_f:3}).lt_f * ltM * 10)/10
+    }));
+    var levI = otifToInfo(wLev.scOtif);
+    var ltDiff = Math.round((wLev.scLt - (wLev.lt_a||3)) * 10)/10;
+    var ws = worst([rawI.sev, capI.sev, levI.sev]);
+    if (ws==='red') crit++; else if (ws==='amber') warn++; else ok++;
+
+    var fIssues = [];
+    if (rawI.sev==='red')   fIssues.push({s:'ir', t:'Råvarer holder kun <strong>'+rawW+' uger</strong> – inden for horisonten. Kritisk: '+f.kritisk+'.', h:'Hasteordre – sæt på næste S&OP-agenda'});
+    else if (rawI.sev==='amber') fIssues.push({s:'ia', t:'Råvarer til <strong>'+rawW+' uger</strong> – begynder at blive knapt.', h:'Fremryk næste indkøbsordre'});
+    if (capI.sev==='red')   fIssues.push({s:'ir', t:'Kapacitet på <strong>'+capPct+'%</strong> – kan ikke producere nok til ordreindgangen.', h:'Vurder overarbejde eller outsourcing'});
+    else if (capI.sev==='amber') fIssues.push({s:'ia', t:'Kapacitet på <strong>'+capPct+'%</strong> – tæt på loftet.', h:'Forbered backup-kapacitet'});
+    if (levI.sev==='red')   fIssues.push({s:'ir', t:(wLev.n||'Leverandør')+' leverer kun til tiden <strong>'+wLev.scOtif+'%</strong> af gangene'+(ltDiff>0?' – '+ltDiff+' uge(r) forsinket':'')+'.', h:'Aktiver alternativ leverandør'});
+    else if (levI.sev==='amber') fIssues.push({s:'ia', t:(wLev.n||'Leverandør')+': <strong>'+wLev.scOtif+'%</strong> OTIF – under acceptabelt niveau.', h:'Opbyg sikkerhedslager'});
+
+    var vBg = ws==='red'?'#FCEBEB':ws==='amber'?'#FAEEDA':'#EAF3DE';
+    var vCol = ws==='red'?'#791F1F':ws==='amber'?'#633806':'#27500A';
+    var vTxt = ws==='red'?'Handling nødvendig nu':ws==='amber'?'Kræver opmærksomhed':'Kører planmæssigt';
+    var bc = function(p){ return p>100?'#A32D2D':p>85?'#BA7517':'#639922'; };
+
+    return '<div class="fam-card">'
+      + '<div class="fam-top"><div class="fam-name">'+f.n+'</div>'
+      + '<div class="fam-verdict" style="background:'+vBg+';color:'+vCol+'">'+vTxt+'</div></div>'
+      + '<div class="meters">'
+      + '<div class="meter"><div class="meter-lbl">Råvarer</div><div class="meter-q">Hvor længe holder det?</div><div class="meter-ans" style="color:'+rawI.color+'">'+rawI.txt+'</div><div class="mbar"><div class="mfill" style="width:'+rawI.pct+'%;background:'+rawI.color+'"></div></div></div>'
+      + '<div class="meter"><div class="meter-lbl">Kapacitet</div><div class="meter-q">Er vi presset?</div><div class="meter-ans" style="color:'+capI.color+'">'+capI.txt+'</div><div class="mbar"><div class="mfill" style="width:'+Math.min(100,capPct)+'%;background:'+bc(capPct)+'"></div></div></div>'
+      + '<div class="meter"><div class="meter-lbl">Leverandør</div><div class="meter-q">Leverer de til tiden?</div><div class="meter-ans" style="color:'+levI.color+'">'+levI.txt+'</div><div class="mbar"><div class="mfill" style="width:'+wLev.scOtif+'%;background:'+levI.color+'"></div></div></div>'
+      + '</div>'
+      + fIssues.map(function(i){ return '<div class="issue '+i.s+'">'+i.t+'<div class="iact">→ '+i.h+'</div></div>'; }).join('')
+      + '</div>';
+  }).join('');
+
+  document.getElementById('t-sum').innerHTML
+    = '<div class="sum-card" style="background:#EAF3DE"><div class="label" style="color:#27500A">Ingen problemer</div><div class="val" style="color:#27500A">'+ok+'</div><div class="sub" style="color:#3B6D11">familier kører planmæssigt</div></div>'
+    + '<div class="sum-card" style="background:#FAEEDA"><div class="label" style="color:#633806">Kræver opmærksomhed</div><div class="val" style="color:#633806">'+warn+'</div><div class="sub" style="color:#633806">risiko inden for horisonten</div></div>'
+    + '<div class="sum-card" style="background:#FCEBEB"><div class="label" style="color:#791F1F">Handling nødvendig nu</div><div class="val" style="color:#791F1F">'+crit+'</div><div class="sub" style="color:#A32D2D">produktion i fare inden 4 uger</div></div>';
+
+  document.getElementById('t-issues').innerHTML = issues.length
+    ? issues.map(function(i){ return '<div class="issue '+i.s+'">'+i.t+'<div class="iact">→ '+i.h+'</div></div>'; }).join('')
+    : '';
+  document.getElementById('t-cards').innerHTML = cards;
+  if (tTab === 'leverandorer') renderLeverandorer();
+}
+
+function renderLeverandorer() {
+  var otif = parseInt(document.getElementById('st-otif').value);
+  var lt   = parseInt(document.getElementById('st-lt').value);
+  var otifM = otif/100, ltM = lt/100;
+
+  var rows = SUPPLIERS.map(function(s){
+    return Object.assign({}, s, { scOtif: Math.round(s.otif*otifM), scLt: Math.round(s.lt_f*ltM*10)/10 });
+  }).sort(function(a,b){ return a.scOtif-b.scOtif; });
+
+  var labels = rows.map(function(s){ return s.n; });
+  var data   = rows.map(function(s){ return s.scOtif; });
+  var bgColors = rows.map(function(s){ return s.scOtif>=85?'rgba(99,153,34,.75)':s.scOtif>=75?'rgba(186,117,23,.75)':'rgba(163,45,45,.75)'; });
+
+  var ctx = document.getElementById('ch-otif').getContext('2d');
+  if (chOtif) chOtif.destroy();
+  var isDark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+  var tc = isDark?'#c2c0b6':'#73726c', gc = isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)';
+  chOtif = new Chart(ctx, { type:'bar', data:{labels:labels,datasets:[{label:'OTIF % (scenarie)',data:data,backgroundColor:bgColors,borderRadius:4,borderWidth:0}]},
+    options:{responsive:true,plugins:{legend:{display:false}},scales:{x:{ticks:{color:tc,font:{size:11}},grid:{color:gc}},y:{min:0,max:100,ticks:{color:tc,font:{size:11},callback:function(v){return v+'%';}},grid:{color:gc}}}}});
+
+  var tb = document.getElementById('lev-tbody'); tb.innerHTML = '';
+  rows.forEach(function(s) {
+    var ob = s.scOtif>=90?'<span class="badge b-green">'+s.scOtif+'%</span>':s.scOtif>=80?'<span class="badge b-blue">'+s.scOtif+'%</span>':s.scOtif>=70?'<span class="badge b-amber">'+s.scOtif+'%</span>':'<span class="badge b-red">'+s.scOtif+'%</span>';
+    var ltDiff = Math.round((s.scLt-s.lt_a)*10)/10;
+    var ltStr = ltDiff>0?'<span style="color:#A32D2D">+'+ltDiff+' uger</span>':'<span style="color:#27500A">OK</span>';
+    tb.innerHTML += '<tr><td><strong>'+s.n+'</strong></td><td style="color:var(--text-2);font-size:11px">'+s.f+'</td>'
+      +'<td class="num">'+s.otif+'%</td><td class="num">'+ob+'</td>'
+      +'<td class="num">'+s.fors.toFixed(1)+' dage (LT '+ltStr+')</td>'
+      +'<td>'+(s.scOtif>=90?'<span class="badge b-green">God</span>':s.scOtif>=80?'<span class="badge b-blue">OK</span>':s.scOtif>=70?'<span class="badge b-amber">Under mål</span>':'<span class="badge b-red">Kritisk</span>')+'</td></tr>';
+  });
+}
+
+// ─── STRATEGISK ───────────────────────────────────────────────────────────────
+function setSTab(t) {
+  sTab = t;
+  ['overblik','kapacitet','kontrakter'].forEach(function(id){
+    document.getElementById('st-'+id).style.display = id===t?'block':'none';
+  });
+  document.querySelectorAll('#view-strategisk .tab').forEach(function(el,i){
+    el.classList.toggle('on', ['overblik','kapacitet','kontrakter'][i]===t);
+  });
+  if (t==='kapacitet') renderKap();
+  if (t==='kontrakter') renderKon();
+}
+
+function kapF(f, mi, gr, ce) {
+  var mfn = mi + 3;
+  var gf = 1 + (gr/100) * (mfn/12) * f.gs;
+  var cf = 1 + (ce/100) * Math.max(0,(mfn-6)/12);
+  return Math.min(115, Math.round(f.kb * gf / cf));
+}
+
+function goStrategisk() {
+  var gr = parseInt(document.getElementById('ss-gr').value);
+  var rp = parseInt(document.getElementById('ss-rp').value);
+  var ss = parseInt(document.getElementById('ss-ss').value);
+  var ce = parseInt(document.getElementById('ss-ce').value);
+
+  document.getElementById('vs-gr').textContent = (gr>=0?'+':'')+gr+'% p.a.';
+  document.getElementById('vs-rp').textContent = '+'+rp+'% p.a.';
+  document.getElementById('vs-ss').textContent = ss+'%';
+  document.getElementById('vs-ce').textContent = ce===0?'Ingen':'+'+ce+'%';
+
+  var stress = Math.max(0,(gr-5)/15) + rp/30 + (100-ss)/25;
+  updateScTag(stress);
+  updateDate();
+
+  var fd = S_FAM.map(function(f){ return Object.assign({},f,{mo:ML.map(function(_x,i){ return kapF(f,i,gr,ce); })}); });
+  _fd = fd; _sp = {gr:gr,rp:rp,ss:ss,ce:ce};
+
+  var ok=0, warn=0, crit=0, issues=[];
+  fd.forEach(function(f){
+    var fo = f.mo.findIndex(function(v){ return v>100; });
+    var mf = fo>=0?fo+3:null, dl = mf?Math.max(3,mf-f.il):null;
+    if (mf&&(mf-3)<=f.il) { issues.push({s:'ir',t:'<strong>'+f.n+'</strong> løber kapacitetsmæssigt fuld i måned '+mf+'. Lead time er '+f.il+' mdr. – beslutningsvinduet er ved at lukke.',h:'Sæt investeringsbeslutning på næste S&OP-agenda'}); crit++; }
+    else if (mf)           { issues.push({s:'ia',t:'<strong>'+f.n+'</strong> løber fuld i måned '+mf+'. Seneste beslutning: måned '+dl+'.',h:'Planlæg investeringscase'}); warn++; }
+    else ok++;
+  });
+  S_SUP.filter(function(s){ return s.ud<=6; }).forEach(function(s){
+    var adj = Math.round(s.otif*(ss/100));
+    if (adj<75) issues.push({s:'ir',t:'<strong>'+s.n+'</strong>: kontrakt udløber mdr. '+s.ud+', OTIF falder til '+adj+'% i scenariet.',h:'Igangsæt leverandørsøgning nu'});
+    else        issues.push({s:'ia',t:'<strong>'+s.n+'</strong>: kontrakt udløber mdr. '+s.ud+'. Genforhandl senest mdr. '+Math.max(3,s.ud-3)+'.',h:'Book genforhandlingsmøde'});
+  });
+
+  document.getElementById('s-sum').innerHTML
+    = '<div class="sum-card" style="background:#EAF3DE"><div class="label" style="color:#27500A">Ingen kritisk beslutning</div><div class="val" style="color:#27500A">'+ok+'</div><div class="sub" style="color:#3B6D11">familier OK</div></div>'
+    + '<div class="sum-card" style="background:#FAEEDA"><div class="label" style="color:#633806">Beslut inden 6 mdr.</div><div class="val" style="color:#633806">'+warn+'</div><div class="sub" style="color:#633806">planlæg nu</div></div>'
+    + '<div class="sum-card" style="background:#FCEBEB"><div class="label" style="color:#791F1F">Vinduet lukker</div><div class="val" style="color:#791F1F">'+crit+'</div><div class="sub" style="color:#A32D2D">lead time overskredes</div></div>';
+
+  document.getElementById('s-issues').innerHTML = issues.length
+    ? issues.map(function(i){ return '<div class="issue '+i.s+'">'+i.t+'<div class="iact">→ '+i.h+'</div></div>'; }).join('')
+    : '<div class="issue ib" style="margin-bottom:12px">Ingen kritiske beslutninger med disse parametre.</div>';
+
+  // Strategisk kapacitet chart
+  var isDark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+  var tc = isDark?'#c2c0b6':'#73726c', gc = isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)';
+  var ctx = document.getElementById('ch-scap').getContext('2d');
+  if (chScap) chScap.destroy();
+  chScap = new Chart(ctx, { type:'line', data:{labels:ML, datasets:
+    fd.map(function(f,i){ return {label:f.n,data:f.mo,borderColor:COLORS[i],backgroundColor:'transparent',pointRadius:2,borderWidth:2,tension:0.3}; }).concat([
+      {label:'Kapacitetsloft 100%',data:Array(16).fill(100),borderColor:'#A32D2D',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false}
+    ])
+  }, options:{responsive:true,plugins:{legend:{labels:{color:tc,font:{size:11},boxWidth:12}}},scales:{
+    x:{ticks:{color:tc,font:{size:11}},grid:{color:gc}},
+    y:{min:40,max:118,ticks:{color:tc,font:{size:11},callback:function(v){return v+'%';}},grid:{color:gc}}
+  }}});
+
+  // Gantt
+  var h = '<thead><tr><th style="text-align:left;padding:4px 12px 4px 0;min-width:160px"></th>';
+  ML.forEach(function(m,i){ var bg=i<4?'#FAEEDA18':i<10?'#E6F1FB18':'#EEEDFE18'; h+='<th style="background:'+bg+'">'+m+'</th>'; });
+  h += '</tr><tr><td></td>';
+  h += '<td colspan="4" class="zone-label" style="background:#FAEEDA18">Nær (mdr. 3–6)</td>';
+  h += '<td colspan="6" class="zone-label" style="background:#E6F1FB18">Midt (mdr. 7–12)</td>';
+  h += '<td colspan="6" class="zone-label" style="background:#EEEDFE18">Lang (mdr. 13–18)</td>';
+  h += '</tr></thead><tbody>';
+
+  // Kapacitet
+  h += '<tr><td colspan="17" style="font-size:10px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:8px 0 4px">Kapacitetspres</td></tr>';
+  fd.forEach(function(f){
+    h += '<tr><td class="rl">'+f.n+'</td>';
+    f.mo.forEach(function(v){ var cls=v>100?'gcrit':v>f.ib?'gwarn':'gok'; h+='<td class="cl"><div class="gb '+cls+'">'+(v>f.ib?v+'%':'')+'</div></td>'; });
+    h += '</tr>';
+  });
+
+  // Beslutningsvinduer
+  h += '<tr><td colspan="17" style="font-size:10px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:8px 0 4px">Kapacitetsbeslutning</td></tr>';
+  fd.forEach(function(f){
+    var fo = f.mo.findIndex(function(v){ return v>100; });
+    if (fo<0) return;
+    var dlIdx = Math.max(0, fo-f.il);
+    h += '<tr><td class="rl sub">'+f.n+'</td>';
+    for (var i=0;i<16;i++){
+      if (i===fo) h+='<td class="cl"><div class="gb gcrit">Fuld</div></td>';
+      else if (i===dlIdx) h+='<td class="cl"><div class="gb gwin">Beslut</div></td>';
+      else h+='<td class="cl"><div class="gb ge"></div></td>';
+    }
+    h += '</tr>';
+  });
+
+  // Kontrakter
+  h += '<tr><td colspan="17" style="font-size:10px;color:var(--text-3);font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:8px 0 4px">Kontraktudløb</td></tr>';
+  S_SUP.forEach(function(s){
+    var mi = s.ud-3; if(mi<0||mi>15) return;
+    var dl = Math.max(0, mi-3);
+    var adj = Math.round(s.otif*(ss/100));
+    h += '<tr><td class="rl sub">'+s.n+' <span class="badge b-gray" style="font-size:9px">'+s.f.split(' ')[0]+'</span></td>';
+    for (var i=0;i<16;i++){
+      if (i===mi) h+='<td class="cl"><div class="gb '+(adj<75?'gcrit':'gcon')+'">Udløb</div></td>';
+      else if (i===dl&&dl!==mi) h+='<td class="cl"><div class="gb gwin">Beslut</div></td>';
+      else h+='<td class="cl"><div class="gb ge"></div></td>';
+    }
+    h += '</tr>';
+  });
+  h += '</tbody>';
+  document.getElementById('gantt').innerHTML = h;
+
+  if (sTab==='kapacitet') renderKap();
+  if (sTab==='kontrakter') renderKon();
+}
+
+function renderKap() {
+  if (!_fd.length) return;
+  var isDark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+  var tc = isDark?'#c2c0b6':'#73726c', gc = isDark?'rgba(255,255,255,.06)':'rgba(0,0,0,.06)';
+  var ctx = document.getElementById('ch-kap').getContext('2d');
+  if (chKap) chKap.destroy();
+  chKap = new Chart(ctx, { type:'line', data:{labels:ML, datasets:
+    _fd.map(function(f,i){ return {label:f.n,data:f.mo,borderColor:COLORS[i],backgroundColor:COLORS[i]+'22',fill:true,pointRadius:2,borderWidth:2,tension:0.3}; }).concat([
+      {label:'Kapacitetsloft',data:Array(16).fill(100),borderColor:'#A32D2D',borderDash:[4,3],borderWidth:1.5,pointRadius:0,fill:false}
+    ])
+  }, options:{responsive:true,plugins:{legend:{labels:{color:tc,font:{size:11},boxWidth:12}}},scales:{
+    x:{ticks:{color:tc,font:{size:11}},grid:{color:gc}},
+    y:{min:40,max:118,ticks:{color:tc,font:{size:11},callback:function(v){return v+'%';}},grid:{color:gc}}
+  }}});
+
+  var ih = ''; var tb = document.getElementById('kap-tbody'); tb.innerHTML='';
+  _fd.forEach(function(f){
+    var fo = f.mo.findIndex(function(v){ return v>100; });
+    var mf = fo>=0?fo+3:null, dl = mf?Math.max(3,mf-f.il):null;
+    if (mf) {
+      var sev = (mf-3)<=f.il?'ir':'ia';
+      ih += '<div class="issue '+sev+'"><strong>'+f.n+'</strong> – løber fuld i mdr. '+mf+'. Lead time '+f.il+' mdr. · Est. '+f.ic+'<br>Seneste beslutning: <strong>mdr. '+dl+'</strong><div class="iact">→ '+(sev==='ir'?'Igangsæt investeringscase nu':'Planlæg inden for 3 måneder')+'</div></div>';
+    }
+    var mfTxt = mf?'Mdr '+mf:'Ikke inden for horisont';
+    var dlTxt = dl?'Mdr '+dl:'–';
+    var b = fo>=0&&fo<6?'<span class="badge b-red">Beslut nu</span>':fo>=0&&fo<12?'<span class="badge b-amber">Inden 3 mdr.</span>':'<span class="badge b-green">OK</span>';
+    tb.innerHTML += '<tr><td><strong>'+f.n+'</strong></td><td>'+f.kb+'%</td><td>'+mfTxt+'</td><td>'+dlTxt+'</td><td style="color:var(--text-2)">'+f.ic+'</td><td>'+b+'</td></tr>';
+  });
+  document.getElementById('kap-issues').innerHTML = ih||'<div class="issue ib" style="margin-bottom:10px">Ingen kapacitetsgab inden for horisonten.</div>';
+}
+
+function renderKon() {
+  var ss = _sp.ss||85;
+  var ih = ''; var tb = document.getElementById('kon-tbody'); tb.innerHTML='';
+  var sorted = [].concat(S_SUP).sort(function(a,b){ return a.ud-b.ud; });
+  sorted.forEach(function(s){
+    var adj = Math.round(s.otif*(ss/100));
+    var dl = Math.max(3,s.ud-3);
+    var urgent = s.ud<=6, bad = adj<80;
+    var ob = adj>=90?'<span class="badge b-green">'+adj+'%</span>':adj>=80?'<span class="badge b-blue">'+adj+'%</span>':adj>=70?'<span class="badge b-amber">'+adj+'%</span>':'<span class="badge b-red">'+adj+'%</span>';
+    var rec,rb;
+    if (bad&&urgent){rec='Igangsæt leverandørsøgning nu';rb='<span class="badge b-red">Skift</span>';}
+    else if (bad){rec='Genforhandl med krav eller find alternativ';rb='<span class="badge b-amber">Evaluer</span>';}
+    else if (urgent){rec='Genforhandl – aftal vilkår inden udløb';rb='<span class="badge b-amber">Forny</span>';}
+    else{rec='Monitor – forny på normale vilkår';rb='<span class="badge b-green">Forny</span>';}
+    if (urgent||bad) ih += '<div class="issue '+(bad&&urgent?'ir':'ia')+'"><strong>'+s.n+'</strong> ('+s.f+'): udløber mdr. '+s.ud+', OTIF '+adj+'% i scenariet.<div class="iact">→ '+rec+'</div></div>';
+    tb.innerHTML += '<tr><td><strong>'+s.n+'</strong></td><td style="font-size:11px;color:var(--text-2)">'+s.f+'</td><td>Mdr. '+s.ud+'</td><td>Mdr. '+dl+'</td><td>'+ob+'</td><td>'+rb+' <span style="font-size:11px;color:var(--text-2)">'+rec+'</span></td></tr>';
+  });
+  document.getElementById('kon-issues').innerHTML = ih||'<div class="issue ib" style="margin-bottom:10px">Ingen akutte kontraktbeslutninger.</div>';
+}
+
+// ─── HELPERS ─────────────────────────────────────────────────────────────────
+function updateScTag(stress) {
+  var scD = stress<0.3?['Normal drift','#EAF3DE','#27500A']:stress<0.8?['Let uro','#FAEEDA','#633806']:stress<1.6?['Betydelig uro','#FAECE7','#712B13']:['Kritisk situation','#FCEBEB','#791F1F'];
+  var tag = document.getElementById('sc-tag');
+  tag.textContent=scD[0]; tag.style.background=scD[1]; tag.style.color=scD[2];
+}
+function updateDate() {
+  document.getElementById('last-updated').textContent = new Date().toLocaleDateString('da-DK', {day:'numeric',month:'short',year:'numeric'});
+}
+
+// ─── INIT ─────────────────────────────────────────────────────────────────────
+function init() {
+  // Taktisk presets
+  T_PRESETS.forEach(function(p){
+    var b = document.createElement('button');
+    b.className='preset-btn'; b.textContent=p.n;
+    b.onclick=function(){document.getElementById('st-dem').value=p.dem;document.getElementById('st-lt').value=p.lt;document.getElementById('st-cap').value=p.cap;document.getElementById('st-otif').value=p.otif;goTaktisk();};
+    document.getElementById('t-presets').appendChild(b);
+  });
+
+  // Strategisk presets
+  S_PRESETS.forEach(function(p){
+    var b = document.createElement('button');
+    b.className='preset-btn'; b.textContent=p.n;
+    b.onclick=function(){document.getElementById('ss-gr').value=p.gr;document.getElementById('ss-rp').value=p.rp;document.getElementById('ss-ss').value=p.ss;document.getElementById('ss-ce').value=p.ce;goStrategisk();};
+    document.getElementById('s-presets').appendChild(b);
+  });
+
+  // Familie filter (taktisk)
+  var ff = document.getElementById('t-fam-btns');
+  var allBtn = document.createElement('button'); allBtn.className='fam-btn on'; allBtn.textContent='Alle familier';
+  allBtn.onclick=function(){tFam='all';updateFamBtns();goTaktisk();};
+  ff.appendChild(allBtn);
+  T_FAM.forEach(function(f){
+    var b=document.createElement('button'); b.className='fam-btn'; b.textContent=f.n; b.dataset.fam=f.id;
+    b.onclick=function(){tFam=f.id;updateFamBtns();goTaktisk();};
+    ff.appendChild(b);
+  });
+
+  goTaktisk();
+}
+
+function updateFamBtns(){
+  document.querySelectorAll('#t-fam-btns .fam-btn').forEach(function(b){
+    b.classList.toggle('on', (b.dataset.fam||'all')===tFam);
+  });
+}
+
+init();
+</script>
+</body>
+</html>
